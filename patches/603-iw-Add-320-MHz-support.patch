@@ -1,23 +1,21 @@
-From e25e37f7a45988bb7866b9685f35c0f933decc40 Mon Sep 17 00:00:00 2001
-From: Karthikeyan Periyasamy <quic_periyasa@quicinc.com>
-Date: Thu, 3 Mar 2022 14:46:30 +0530
-Subject: [PATCH] iw: Add 320 MHz support
+From ae8c5d680c03e9a143facdabf0f9c5f5b985577a Mon Sep 17 00:00:00 2001
+From: Urvishkumar Pandya <urvishku@qti.qualcomm.com>
+Date: Wed, 27 Dec 2023 17:16:14 +0530
+Subject: [PATCH] iw-Add-320-MHz-support
 
-320 MHz support in 6G band of EHT mode. 
-So added 320 MHz support as per P802.11be/D1.1, July 2021 section 36.3.23.2
-
-Signed-off-by: Karthikeyan Periyasamy <quic_periyasa@quicinc.com>
 ---
  event.c        |  3 +++
- interface.c    |  8 +++++---
+ interface.c    | 10 ++++++----
  measurements.c |  1 +
- nl80211.h      |  3 +++
- util.c         | 36 +++++++++++++++++++++++++++++++++++-
- 5 files changed, 47 insertions(+), 4 deletions(-)
+ phy.c          | 12 ++++++------
+ util.c         | 42 ++++++++++++++++++++++++++++++++++++++----
+ 5 files changed, 54 insertions(+), 14 deletions(-)
 
+diff --git a/event.c b/event.c
+index 4c37297..383c9f1 100644
 --- a/event.c
 +++ b/event.c
-@@ -856,6 +856,9 @@ static void parse_ch_switch_notify(struc
+@@ -855,6 +855,9 @@ static void parse_ch_switch_notify(struct nlattr **attrs, int command)
  		case NL80211_CHAN_WIDTH_160:
  			printf("\"160 MHz\"");
  			break;
@@ -27,26 +25,34 @@ Signed-off-by: Karthikeyan Periyasamy <quic_periyasa@quicinc.com>
  		case NL80211_CHAN_WIDTH_5:
  			printf("\"5 MHz\"");
  			break;
+diff --git a/interface.c b/interface.c
+index 84990c9..5b8e904 100644
 --- a/interface.c
 +++ b/interface.c
-@@ -743,11 +743,11 @@ static int handle_chan(struct nl80211_st
+@@ -723,12 +723,14 @@ static int handle_chan(struct nl80211_state *state, struct nl_msg *msg,
  
  SECTION(switch);
  COMMAND(switch, freq,
 -	"<freq> [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz] [beacons <count>] [block-tx]\n"
 -	"<control freq> [5|10|20|40|80|80+80|160] [<center1_freq> [<center2_freq>]] [beacons <count>] [block-tx]",
-+	"<freq> [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|320MHz] [beacons <count>] [block-tx]\n"
-+	"<control freq> [5|10|20|40|80|80+80|160|320] [<center1_freq> [<center2_freq>]] [beacons <count>] [block-tx]",
++	"<freq> [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|320MHz] [ru-puncturing-bitmap <bitmap>] [beacons <count>     ] [block-tx]\n"
++	"<control freq> [5|10|20|40|80|80+80|160|320] [<center1_freq> [<center2_freq>]] [ru-puncturing-bitmap <b     itmap>] [beacons <count>] [block-tx]",
  	NL80211_CMD_CHANNEL_SWITCH, 0, CIB_NETDEV, handle_freq,
  	"Switch the operating channel by sending a channel switch announcement (CSA).");
--COMMAND(switch, channel, "<channel> [6G] [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz] [beacons <count>] [block-tx]",
-+COMMAND(switch, channel, "<channel> [6G] [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|320MHz] [beacons <count>] [block-tx]",
- 	NL80211_CMD_CHANNEL_SWITCH, 0, CIB_NETDEV, handle_chan,
- 	"Switch the operating channel by sending a channel switch announcement (CSA)."
- 	"6GHz channels expects '6G' in argument. Defaults to 5GHz or 2GHz channels");
+-COMMAND(switch, channel, "<channel> [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz] [beacons <count>] [block-tx]",
+-	NL80211_CMD_CHANNEL_SWITCH, 0, CIB_NETDEV, handle_chan, NULL);
++COMMAND(switch, channel, "<channel> [6G] [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|320MHz] [ru-puncturing-bitmap <     bitmap>] [beacons <count>] [block-tx]",
++	NL80211_CMD_CHANNEL_SWITCH, 0, CIB_NETDEV, handle_chan,
++        "Switch the operating channel by sending a channel switch announcement (CSA)."
++        "6GHz channels expects '6G' in argument. Defaults to 5GHz or 2GHz channels");
+ 
+ 
+ static int toggle_tid_param(const char *argv0, const char *argv1,
+diff --git a/measurements.c b/measurements.c
+index 89cbbfe..f5db281 100644
 --- a/measurements.c
 +++ b/measurements.c
-@@ -189,6 +189,7 @@ static int parse_ftm_target(struct nl_ms
+@@ -189,6 +189,7 @@ static int parse_ftm_target(struct nl_msg *msg, char *str, int peer_index)
  		case NL80211_CHAN_WIDTH_160:
  			preamble = NL80211_PREAMBLE_VHT;
  			break;
@@ -54,9 +60,46 @@ Signed-off-by: Karthikeyan Periyasamy <quic_periyasa@quicinc.com>
  		default:
  			return HANDLER_RET_USAGE;
  		}
+diff --git a/phy.c b/phy.c
+index cfbaea3..c8975d8 100644
+--- a/phy.c
++++ b/phy.c
+@@ -199,14 +199,14 @@ static int handle_freq(struct nl80211_state *state, struct nl_msg *msg,
+ }
+ 
+ COMMAND(set, freq,
+-	"<freq> [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz]\n"
+-	"<control freq> [5|10|20|40|80|80+80|160] [<center1_freq> [<center2_freq>]]",
++	"<freq> [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz|320MHz]\n"
++	"<control freq> [5|10|20|40|80|80+80|160|320] [<center1_freq> [<center2_freq>]]",
+ 	NL80211_CMD_SET_WIPHY, 0, CIB_PHY, handle_freq,
+ 	"Set frequency/channel the hardware is using, including HT\n"
+ 	"configuration.");
+ COMMAND(set, freq,
+-	"<freq> [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz]\n"
+-	"<control freq> [5|10|20|40|80|80+80|160] [<center1_freq> [<center2_freq>]]",
++	"<freq> [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz|320MHz]\n"
++	"<control freq> [5|10|20|40|80|80+80|160|320] [<center1_freq> [<center2_freq>]]",
+ 	NL80211_CMD_SET_WIPHY, 0, CIB_NETDEV, handle_freq, NULL);
+ 
+ static int handle_chan(struct nl80211_state *state, struct nl_msg *msg,
+@@ -222,9 +222,9 @@ static int handle_chan(struct nl80211_state *state, struct nl_msg *msg,
+ 
+ 	return put_chandef(msg, &chandef);
+ }
+-COMMAND(set, channel, "<channel> [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz]",
++COMMAND(set, channel, "<channel> [6G] [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz|320MHz] [ru-puncturing-bitm     ap <bitmap>]",
+ 	NL80211_CMD_SET_WIPHY, 0, CIB_PHY, handle_chan, NULL);
+-COMMAND(set, channel, "<channel> [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz]",
++COMMAND(set, channel, "<channel> [6G] [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz|320MHz] [6G] [ru-puncturing     -bitmap <bitmap>]",
+ 	NL80211_CMD_SET_WIPHY, 0, CIB_NETDEV, handle_chan, NULL);
+ 
+ 
+diff --git a/util.c b/util.c
+index 8a2ba10..7de2e3a 100644
 --- a/util.c
 +++ b/util.c
-@@ -473,6 +473,7 @@ enum nl80211_chan_width str_to_bw(const
+@@ -471,6 +471,7 @@ enum nl80211_chan_width str_to_bw(const char *str)
  		{ .name = "80", .val = NL80211_CHAN_WIDTH_80, },
  		{ .name = "80+80", .val = NL80211_CHAN_WIDTH_80P80, },
  		{ .name = "160", .val = NL80211_CHAN_WIDTH_160, },
@@ -64,13 +107,13 @@ Signed-off-by: Karthikeyan Periyasamy <quic_periyasa@quicinc.com>
  	};
  	unsigned int i;
  
-@@ -581,12 +582,12 @@ static int parse_freqs(struct chandef *c
+@@ -579,11 +580,12 @@ static int parse_freqs(struct chandef *chandef, int argc, char **argv,
   * user by giving "NOHT" instead.
   *
   * The working specifier if chan is set are:
-- *   <channel> [6G] [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz]
+- *   <channel> [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz]
 + *   <channel> [6G] [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz|320MHz]
-  * channel number defaults to 5G or 2G band unless 6G is specified.
++ * channel number defaults to 5G or 2G band unless 6G is specified.
   *
   * And if frequency is set:
 - *   <freq> [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz]
@@ -80,7 +123,7 @@ Signed-off-by: Karthikeyan Periyasamy <quic_periyasa@quicinc.com>
   *
   * If the mode/channel width is not given the NOHT is assumed.
   *
-@@ -633,6 +634,10 @@ int parse_freqchan(struct chandef *chand
+@@ -630,6 +632,10 @@ int parse_freqchan(struct chandef *chandef, bool chan, int argc, char **argv,
  		  .width = NL80211_CHAN_WIDTH_320,
  		  .freq1_diff = 0,
  		  .chantype = -1 },
@@ -91,7 +134,7 @@ Signed-off-by: Karthikeyan Periyasamy <quic_periyasa@quicinc.com>
  	};
  	const struct chanmode *chanmode_selected = NULL;
  	unsigned int freq;
-@@ -1697,13 +1702,16 @@ void iw_hexdump(const char *prefix, cons
+@@ -1688,13 +1694,16 @@ void iw_hexdump(const char *prefix, const __u8 *buf, size_t size)
  
  int get_cf1(const struct chanmode *chanmode, unsigned long freq)
  {
@@ -109,7 +152,7 @@ Signed-off-by: Karthikeyan Periyasamy <quic_periyasa@quicinc.com>
  
  	switch (chanmode->width) {
  	case NL80211_CHAN_WIDTH_80:
-@@ -1730,6 +1738,31 @@ int get_cf1(const struct chanmode *chanm
+@@ -1721,6 +1730,31 @@ int get_cf1(const struct chanmode *chanmode, unsigned long freq)
  
  		cf1 = bw160[j] + 70;
  		break;
@@ -141,36 +184,6 @@ Signed-off-by: Karthikeyan Periyasamy <quic_periyasa@quicinc.com>
  	default:
  		cf1 = freq + chanmode->freq1_diff;
  		break;
---- a/phy.c
-+++ b/phy.c
-@@ -199,14 +199,14 @@ static int handle_freq(struct nl80211_st
- }
- 
- COMMAND(set, freq,
--	"<freq> [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz]\n"
--	"<control freq> [5|10|20|40|80|80+80|160] [<center1_freq> [<center2_freq>]]",
-+	"<freq> [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz|320MHz]\n"
-+	"<control freq> [5|10|20|40|80|80+80|160|320] [<center1_freq> [<center2_freq>]]",
- 	NL80211_CMD_SET_WIPHY, 0, CIB_PHY, handle_freq,
- 	"Set frequency/channel the hardware is using, including HT\n"
- 	"configuration.");
- COMMAND(set, freq,
--	"<freq> [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz]\n"
--	"<control freq> [5|10|20|40|80|80+80|160] [<center1_freq> [<center2_freq>]]",
-+	"<freq> [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz|320MHz]\n"
-+	"<control freq> [5|10|20|40|80|80+80|160|320] [<center1_freq> [<center2_freq>]]",
- 	NL80211_CMD_SET_WIPHY, 0, CIB_NETDEV, handle_freq, NULL);
- 
- static int handle_chan(struct nl80211_state *state, struct nl_msg *msg,
-@@ -222,9 +222,9 @@ static int handle_chan(struct nl80211_st
- 
- 	return put_chandef(msg, &chandef);
- }
--COMMAND(set, channel, "<channel> [6G] [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz]",
-+COMMAND(set, channel, "<channel> [6G] [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz|320MHz]",
- 	NL80211_CMD_SET_WIPHY, 0, CIB_PHY, handle_chan, NULL);
--COMMAND(set, channel, "<channel> [6G] [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz] [6G]",
-+COMMAND(set, channel, "<channel> [6G] [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz|320MHz] [6G]",
- 	NL80211_CMD_SET_WIPHY, 0, CIB_NETDEV, handle_chan, NULL);
- 
- 
+-- 
+2.17.1
+
