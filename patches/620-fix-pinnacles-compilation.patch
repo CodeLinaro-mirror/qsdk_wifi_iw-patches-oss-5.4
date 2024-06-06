@@ -1,0 +1,258 @@
+From 3a415fcbd0a9bf67d5df691785be46e2a91f8e8c Mon Sep 17 00:00:00 2001
+From: Ashishkumar Vijayakumar <quic_ashivija@quicinc.com>
+Date: Tue, 11 Jun 2024 13:39:42 +0530
+Subject: [PATCH] iw: Fix pinnacles compilation
+
+Fix iw-5.19 compilation in pinnacles.
+
+Signed-off-by: Ashishkumar Vijayakumar <quic_ashivija@quicinc.com>
+---
+ event.c     |  4 ++--
+ info.c      | 14 +++++++++-----
+ interface.c |  5 ++---
+ scan.c      | 12 +++++++-----
+ station.c   |  4 ++--
+ 5 files changed, 22 insertions(+), 17 deletions(-)
+
+diff --git a/event.c b/event.c
+index 8aba40d..2f69022 100644
+--- a/event.c
++++ b/event.c
+@@ -365,7 +365,6 @@ static void parse_vendor_event(struct nlattr **attrs, bool dump)
+ out:
+ 	printf("\n");
+ }
+-#endif
+ 
+ static void parse_nan_term(struct nlattr **attrs)
+ {
+@@ -935,11 +934,12 @@ static void parse_assoc_comeback(struct nlattr **attrs, int command)
+ 	printf("assoc comeback bssid %s timeout %d\n",
+ 	       macbuf, timeout);
+ }
++#endif
+ 
+ static int print_event(struct nl_msg *msg, void *arg)
+ {
+ 	struct genlmsghdr *gnlh = nlmsg_data(nlmsg_hdr(msg));
+-	struct nlattr *tb[NL80211_ATTR_MAX + 1], *nst;
++	struct nlattr *tb[NL80211_ATTR_MAX + 1];
+ 	struct print_event_args *args = arg;
+ 	char ifname[100];
+ 	char macbuf[6*3];
+diff --git a/info.c b/info.c
+index 4db8840..83e620d 100644
+--- a/info.c
++++ b/info.c
+@@ -168,6 +168,8 @@ static void ext_feat_print(enum nl80211_ext_feature_index idx)
+ 	ext_feat_case(BSS_COLOR, "BSS coloring support");
+ 	ext_feat_case(FILS_CRYPTO_OFFLOAD, "FILS crypto offload");
+ 	ext_feat_case(RADAR_BACKGROUND, "Radar background support");
++	default:
++		break;
+ 	}
+ }
+ 
+@@ -188,19 +190,21 @@ static int print_phy_handler(struct nl_msg *msg, void *arg)
+ 		[NL80211_FREQUENCY_ATTR_MAX_TX_POWER] = { .type = NLA_U32 },
+ 	};
+ 
++	struct nlattr *nl_band;
++	struct nlattr *nl_freq;
++	int rem_band, rem_freq;
++	int open;
++#ifdef IW_FULL
+ 	struct nlattr *tb_rate[NL80211_BITRATE_ATTR_MAX + 1];
+ 	static struct nla_policy rate_policy[NL80211_BITRATE_ATTR_MAX + 1] = {
+ 		[NL80211_BITRATE_ATTR_RATE] = { .type = NLA_U32 },
+ 		[NL80211_BITRATE_ATTR_2GHZ_SHORTPREAMBLE] = { .type = NLA_FLAG },
+ 	};
+-
+-	struct nlattr *nl_band;
+-	struct nlattr *nl_freq;
+ 	struct nlattr *nl_rate;
+ 	struct nlattr *nl_cmd;
+ 	struct nlattr *nl_if, *nl_ftype;
+-	int rem_band, rem_freq, rem_rate, rem_cmd, rem_ftype, rem_if;
+-	int open;
++	int rem_rate, rem_cmd, rem_ftype, rem_if;
++#endif
+ 	/*
+ 	 * static variables only work here, other applications need to use the
+ 	 * callback pointer and store them there so they can be multithreaded
+diff --git a/interface.c b/interface.c
+index d4e81cb..f6c2b14 100644
+--- a/interface.c
++++ b/interface.c
+@@ -659,7 +659,7 @@ COMMAND(set, noack_map, "<map>",
+ 	NL80211_CMD_SET_NOACK_MAP, 0, CIB_NETDEV, handle_interface_noack_map,
+ 	"Set the NoAck map for the TIDs. (0x0009 = BE, 0x0006 = BK, 0x0030 = VI, 0x00C0 = VO)");
+ 
+-
++#ifdef IW_FULL
+ static int handle_interface_wds_peer(struct nl80211_state *state,
+ 				     struct nl_msg *msg,
+ 				     int argc, char **argv,
+@@ -687,7 +687,6 @@ static int handle_interface_wds_peer(struct nl80211_state *state,
+  nla_put_failure:
+ 	return -ENOBUFS;
+ }
+-#ifdef IW_FULL
+ COMMAND(set, peer, "<MAC address>",
+ 	NL80211_CMD_SET_WDS_PEER, 0, CIB_NETDEV, handle_interface_wds_peer,
+ 	"Set interface WDS peer.");
+@@ -720,6 +719,7 @@ COMMAND(set, mcast_rate, "<rate in Mbps>",
+ 	"Set the multicast bitrate.");
+ 
+ 
++#ifdef IW_FULL
+ static int handle_chanfreq(struct nl80211_state *state, struct nl_msg *msg,
+ 			   bool chan, int argc, char **argv,
+ 			   enum id_input id)
+@@ -781,7 +781,6 @@ static int handle_chan(struct nl80211_state *state, struct nl_msg *msg,
+ 	return handle_chanfreq(state, msg, true, argc, argv, id);
+ }
+ 
+-#ifdef IW_FULL
+ SECTION(switch);
+ COMMAND(switch, freq,
+ 	"<freq> [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|320MHz] [ru-puncturing-bitmap <bitmap>] [beacons <count>     ] [block-tx]\n"
+diff --git a/scan.c b/scan.c
+index 57e9965..786c0d6 100644
+--- a/scan.c
++++ b/scan.c
+@@ -591,7 +591,6 @@ static void print_supprates(const uint8_t type, uint8_t len,
+ 	}
+ 	printf("\n");
+ }
+-#endif
+ 
+ static void print_rm_enabled_capabilities(const uint8_t type, uint8_t len,
+ 			    const uint8_t *data,
+@@ -757,6 +756,7 @@ static void print_ap_channel_report(const uint8_t type, uint8_t len, const uint8
+ 	}
+ 	printf("\n");
+ }
++#endif
+ 
+ static void print_cipher(const uint8_t *data)
+ {
+@@ -1116,7 +1116,6 @@ static const char* ntype_11u(uint8_t t)
+ 	default: return "Reserved";
+ 	}
+ }
+-#endif
+ 
+ static const char* vgroup_11u(uint8_t t)
+ {
+@@ -1285,6 +1284,7 @@ static void print_tx_power_envelope(const uint8_t type, uint8_t len,
+ 			printf("\t\t * %s: %i dBm\n", power_names[i], power_val);
+ 	}
+ }
++#endif
+ 
+ static const char *ht_secondary_offset[4] = {
+ 	"no secondary",
+@@ -1488,7 +1488,6 @@ static void print_capabilities(const uint8_t type, uint8_t len,
+ 
+ 	printf("\n");
+ }
+-#endif
+ 
+ static void print_tim(const uint8_t type, uint8_t len, const uint8_t *data,
+ 		      const struct print_ies_data *ie_buffer)
+@@ -1506,6 +1505,7 @@ static void print_ibssatim(const uint8_t type, uint8_t len, const uint8_t *data,
+ {
+ 	printf(" %d TUs\n", (data[1] << 8) + data[0]);
+ }
++#endif
+ 
+ static void print_vht_capa(const uint8_t type, uint8_t len, const uint8_t *data,
+ 			   const struct print_ies_data *ie_buffer)
+@@ -1568,7 +1568,6 @@ static void print_supp_op_classes(const uint8_t type, uint8_t len,
+ 				break;
+ 		}
+ }
+-#endif
+ 
+ static void print_measurement_pilot_tx(const uint8_t type, uint8_t len,
+ 				       const uint8_t *data,
+@@ -1633,6 +1632,7 @@ static void print_obss_scan_params(const uint8_t type, uint8_t len,
+ 	printf("\t\t * OBSS Scan Activity Threshold: %d.%02d %%\n",
+ 		((data[13] << 8) | data[12]) / 100, ((data[13] << 8) | data[12]) % 100);
+ }
++#endif
+ 
+ static void print_secchan_offs(const uint8_t type, uint8_t len,
+ 			       const uint8_t *data,
+@@ -1801,6 +1801,7 @@ static const struct ie_print ieprinters[] = {
+ #endif
+ };
+ 
++#ifdef IW_FULL
+ static void print_wifi_wpa(const uint8_t type, uint8_t len, const uint8_t *data,
+ 			   const struct print_ies_data *ie_buffer)
+ {
+@@ -2137,6 +2138,7 @@ static const struct ie_print wifiprinters[] = {
+ 	[2] = { "WMM", print_wifi_wmm, 1, 255, BIT(PRINT_SCAN), },
+ 	[4] = { "WPS", print_wifi_wps, 0, 255, BIT(PRINT_SCAN), },
+ };
++#endif
+ 
+ static inline void print_p2p(const uint8_t type, uint8_t len,
+ 			     const uint8_t *data,
+@@ -2763,6 +2765,7 @@ COMMAND(scan, abort, "",
+ 	NL80211_CMD_ABORT_SCAN, 0, CIB_NETDEV, handle_scan_abort,
+ 	"Abort ongoing scan");
+ 
++#ifdef IW_FULL
+ static int handle_start_sched_scan(struct nl80211_state *state,
+ 				   struct nl_msg *msg,
+ 				   int argc, char **argv, enum id_input id)
+@@ -2780,7 +2783,6 @@ static int handle_stop_sched_scan(struct nl80211_state *state,
+ 	return 0;
+ }
+ 
+-#ifdef IW_FULL
+ COMMAND(scan, sched_start,
+ 	SCHED_SCAN_OPTIONS,
+ 	NL80211_CMD_START_SCHED_SCAN, 0, CIB_NETDEV, handle_start_sched_scan,
+diff --git a/station.c b/station.c
+index 01ec9d1..642eac3 100644
+--- a/station.c
++++ b/station.c
+@@ -790,6 +790,7 @@ static const struct cmd *select_station_cmd(int argc, char **argv)
+ 	return NULL;
+ }
+ 
++#ifdef IW_FULL
+ static int handle_station_set_plink(struct nl80211_state *state,
+ 			      struct nl_msg *msg,
+ 			      int argc, char **argv,
+@@ -834,7 +835,6 @@ static int handle_station_set_plink(struct nl80211_state *state,
+  nla_put_failure:
+ 	return -ENOBUFS;
+ }
+-#ifdef IW_FULL
+ COMMAND_ALIAS(station, set, "<MAC address> plink_action <open|block>",
+ 	NL80211_CMD_SET_STATION, 0, CIB_NETDEV, handle_station_set_plink,
+ 	"Set mesh peer link action for this station (peer).",
+@@ -888,6 +888,7 @@ COMMAND_ALIAS(station, set, "<MAC address> vlan <ifindex>",
+ 	"Set an AP VLAN for this station.",
+ 	select_station_cmd, station_set_vlan);
+ 
++#ifdef IW_FULL
+ static int handle_station_set_mesh_power_mode(struct nl80211_state *state,
+ 					      struct nl_msg *msg,
+ 					      int argc, char **argv,
+@@ -934,7 +935,6 @@ static int handle_station_set_mesh_power_mode(struct nl80211_state *state,
+ nla_put_failure:
+ 	return -ENOBUFS;
+ }
+-#ifdef IW_FULL
+ COMMAND_ALIAS(station, set, "<MAC address> mesh_power_mode "
+ 	"<active|light|deep>", NL80211_CMD_SET_STATION, 0, CIB_NETDEV,
+ 	handle_station_set_mesh_power_mode,
+-- 
+2.17.1
+
