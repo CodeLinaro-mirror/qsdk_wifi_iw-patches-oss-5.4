@@ -1,0 +1,36 @@
+From 7807c3abffb4ab785ae1f583c1dfc14ecb5b11e1 Mon Sep 17 00:00:00 2001
+From: Ashishkumar Vijayakumar <quic_ashivija@quicinc.com>
+Date: Wed, 12 Jun 2024 20:29:11 +0530
+Subject: [PATCH] iw: Fix pinnacles compilation
+
+Fix iw-5.19 compilation in pinnacles [change 2].
+
+Signed-off-by: Ashishkumar Vijayakumar <quic_ashivija@quicinc.com>
+Change-Id: I456e77a0895775b04fffb3b27b9797f90c0bd375
+---
+ scan.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/scan.c b/scan.c
+index 60fb729..3cc544f 100644
+--- a/scan.c
++++ b/scan.c
+@@ -1660,6 +1660,7 @@ static void print_bss_load(const uint8_t type, uint8_t len, const uint8_t *data,
+ 	printf("\t\t * qbssload_ie_valid: %d\n", qbssload_ie_valid);
+ }
+ 
++#ifdef IW_FULL
+ static void print_mesh_conf(const uint8_t type, uint8_t len,
+ 			    const uint8_t *data,
+ 			    const struct print_ies_data *ie_buffer)
+@@ -1692,6 +1693,7 @@ static void print_mesh_conf(const uint8_t type, uint8_t len,
+ 	if (data[6] & 0x40)
+ 		printf("\t\t\t Mesh Power Save Level\n");
+ }
++#endif
+ 
+ struct ie_print {
+ 	const char *name;
+-- 
+2.17.1
+
