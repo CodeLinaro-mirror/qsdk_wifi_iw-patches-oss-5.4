@@ -16,14 +16,15 @@ S = "${WORKDIR}/${PKG_NAME}-${PKG_VERSION}"
 inherit pkgconfig
 
 DEPENDS += "libnl"
-TARGET_CFLAGS = " -fpie -Wall -Werror -O2 -Wno-sign-compare "
+TARGET_CFLAGS = " -fpie -Wall -Werror -O2 -Wno-sign-compare -Wno-unused-variable -Wno-unused-function -Wno-error=switch "
 TARGET_LDFLAGS = "-pie"
 EXTRA_OEMAKE = ""
 
 LC_ALL = "C"
 
 do_patch() {
-	ls ${THISDIR}/package/network/utils/iw/patches | xargs -I % sh -c 'echo "applying patch "%;patch -d${S} -f -p1 < ${THISDIR}/package/network/utils/iw/patches/%'
+	ls ${THISDIR}/../iw-patches | xargs -I % sh -c 'echo "applying patch "%;patch -d${S} -f -p1 < ${THISDIR}/../iw-patches/%'
+	ls ${THISDIR}/patches | xargs -I % sh -c 'echo "applying patch "%;patch -d${S} -f -p1 < ${THISDIR}/patches/%'
 }
 
 do_compile() {

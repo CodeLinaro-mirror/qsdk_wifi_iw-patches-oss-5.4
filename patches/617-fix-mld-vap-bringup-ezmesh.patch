@@ -73,7 +73,7 @@ index 3b0903c..c8975d8 100644
  static int handle_fragmentation(struct nl80211_state *state,
  				struct nl_msg *msg,
 diff --git a/scan.c b/scan.c
-index d015525..57e9965 100644
+index 3eb047b..dca44a5 100644
 --- a/scan.c
 +++ b/scan.c
 @@ -568,6 +568,7 @@ static void print_ssid(const uint8_t type, uint8_t len, const uint8_t *data,
@@ -123,7 +123,18 @@ index d015525..57e9965 100644
  
  static const char* vgroup_11u(uint8_t t)
  {
-@@ -1321,6 +1327,7 @@ static void print_ht_op(const uint8_t type, uint8_t len, const uint8_t *data,
+@@ -1140,8 +1146,10 @@ static void print_interworking(const uint8_t type, uint8_t len,
+ 	if (len >= 1) {
+ 		uint8_t ano = data[0];
+ 		printf("\t\tNetwork Options: 0x%hx\n", (unsigned short)(ano));
++#ifdef IW_FULL
+ 		printf("\t\t\tNetwork Type: %i (%s)\n",
+ 		       (int)(ano & 0xf), ntype_11u(ano & 0xf));
++#endif
+ 		if (ano & (1<<4))
+ 			printf("\t\t\tInternet\n");
+ 		if (ano & (1<<5))
+@@ -1321,6 +1329,7 @@ static void print_ht_op(const uint8_t type, uint8_t len, const uint8_t *data,
  	printf("\t\t * PCO phase: %d\n", (data[5] & 0x8) >> 3);
  }
  
@@ -131,7 +142,7 @@ index d015525..57e9965 100644
  static void print_capabilities(const uint8_t type, uint8_t len,
  			       const uint8_t *data,
  			       const struct print_ies_data *ie_buffer)
-@@ -1481,6 +1488,7 @@ static void print_capabilities(const uint8_t type, uint8_t len,
+@@ -1481,6 +1490,7 @@ static void print_capabilities(const uint8_t type, uint8_t len,
  
  	printf("\n");
  }
@@ -139,7 +150,7 @@ index d015525..57e9965 100644
  
  static void print_tim(const uint8_t type, uint8_t len, const uint8_t *data,
  		      const struct print_ies_data *ie_buffer)
-@@ -1526,6 +1534,7 @@ static void print_vht_oper(const uint8_t type, uint8_t len, const uint8_t *data,
+@@ -1526,6 +1536,7 @@ static void print_vht_oper(const uint8_t type, uint8_t len, const uint8_t *data,
  	printf("\t\t * VHT basic MCS set: 0x%.2x%.2x\n", data[4], data[3]);
  }
  
@@ -147,7 +158,7 @@ index d015525..57e9965 100644
  static void print_supp_op_classes(const uint8_t type, uint8_t len,
  				  const uint8_t *data,
  				  const struct print_ies_data *ie_buffer)
-@@ -1559,6 +1568,7 @@ static void print_supp_op_classes(const uint8_t type, uint8_t len,
+@@ -1559,6 +1570,7 @@ static void print_supp_op_classes(const uint8_t type, uint8_t len,
  				break;
  		}
  }
@@ -155,7 +166,17 @@ index d015525..57e9965 100644
  
  static void print_measurement_pilot_tx(const uint8_t type, uint8_t len,
  				       const uint8_t *data,
-@@ -2124,10 +2134,8 @@ static void print_wifi_wps(const uint8_t type, uint8_t len, const uint8_t *data,
+@@ -1769,7 +1781,9 @@ static void print_wifi_osen(const uint8_t type, uint8_t len,
+ 			    const uint8_t *data,
+ 			    const struct print_ies_data *ie_buffer)
+ {
++#ifdef IW_FULL
+ 	print_osen_ie("OSEN", "OSEN", len, data);
++#endif
+ }
+ 
+ static bool print_wifi_wmm_param(const uint8_t *data, uint8_t len)
+@@ -2092,10 +2106,8 @@ static void print_wifi_wps(const uint8_t type, uint8_t len, const uint8_t *data,
  
  static const struct ie_print wifiprinters[] = {
  	[1] = { "WPA", print_wifi_wpa, 2, 255, BIT(PRINT_SCAN), },
@@ -166,7 +187,7 @@ index d015525..57e9965 100644
  };
  
  static inline void print_p2p(const uint8_t type, uint8_t len,
-@@ -2224,6 +2232,7 @@ static inline void print_hs20_ind(const uint8_t type, uint8_t len,
+@@ -2192,6 +2204,7 @@ static inline void print_hs20_ind(const uint8_t type, uint8_t len,
  		printf("\t\tUnexpected length: %i\n", len);
  }
  
@@ -174,7 +195,7 @@ index d015525..57e9965 100644
  static void print_wifi_owe_tarns(const uint8_t type, uint8_t len,
  				 const uint8_t *data,
  				 const struct print_ies_data *ie_buffer)
-@@ -2321,6 +2330,7 @@ static void print_vendor(unsigned char len, unsigned char *data,
+@@ -2289,6 +2302,7 @@ static void print_vendor(unsigned char len, unsigned char *data,
  		printf(" %.2x", data[i]);
  	printf("\n");
  }
@@ -182,8 +203,8 @@ index d015525..57e9965 100644
  
  static void print_he_capa(const uint8_t type, uint8_t len, const uint8_t *data,
  			  const struct print_ies_data *ie_buffer)
-@@ -2406,8 +2416,10 @@ void print_ies(unsigned char *ie, int ielen, bool unknown,
- 		    ieprinters[ie[0]].flags & BIT(ptype)) {
+@@ -2419,8 +2433,10 @@ void print_ies(unsigned char *ie, int ielen, bool unknown,
+ 			}
  			print_ie(&ieprinters[ie[0]],
  				 ie[0], ie[1], ie + 2, &ie_buffer);
 +#ifdef IW_FULL
